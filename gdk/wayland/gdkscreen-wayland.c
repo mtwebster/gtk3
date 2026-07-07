@@ -561,7 +561,15 @@ static TranslationEntry translations[] = {
   { FALSE, "org.gnome.desktop.wm.preferences", "action-right-click-titlebar", "gtk-titlebar-right-click", G_TYPE_STRING, { .s = "menu" } },
   { FALSE, "org.gnome.desktop.a11y", "always-show-text-caret", "gtk-keynav-use-caret", G_TYPE_BOOLEAN, { .b = FALSE } },
   { FALSE, "org.gnome.desktop.a11y.interface", "high-contrast", "high-contrast", G_TYPE_NONE, { .b = FALSE } },
-  { FALSE, "org.gnome.fontconfig", "serial", "gtk-fontconfig-timestamp", G_TYPE_INT, { .i = 0 } }
+  { FALSE, "org.gnome.fontconfig", "serial", "gtk-fontconfig-timestamp", G_TYPE_INT, { .i = 0 } },
+
+  /* Cinnamon: these live in the settings-daemon xsettings schema, which (unlike
+   * org.cinnamon.desktop.interface) is not mirrored into org.gnome.desktop.interface.
+   * On X11 csd-xsettings publishes them as Gtk/MenuImages, Gtk/ButtonImages and
+   * Gtk/DialogsUseHeader; source them directly here for Wayland parity. */
+  { FALSE, "org.cinnamon.settings-daemon.plugins.xsettings", "menus-have-icons", "gtk-menu-images", G_TYPE_BOOLEAN, { .b = FALSE } },
+  { FALSE, "org.cinnamon.settings-daemon.plugins.xsettings", "buttons-have-icons", "gtk-button-images", G_TYPE_BOOLEAN, { .b = FALSE } },
+  { FALSE, "org.cinnamon.settings-daemon.plugins.xsettings", "dialogs-use-header", "gtk-dialogs-use-header", G_TYPE_BOOLEAN, { .b = TRUE } }
 };
 
 static TranslationEntry *
@@ -1094,12 +1102,6 @@ gdk_wayland_screen_get_setting (GdkScreen   *screen,
   if (strcmp (name, "gtk-shell-shows-desktop") == 0)
     return set_capability_setting (screen, value,
                                    GTK_SHELL1_CAPABILITY_DESKTOP_ICONS);
-
-  if (strcmp (name, "gtk-dialogs-use-header") == 0)
-    {
-      g_value_set_boolean (value, TRUE);
-      return TRUE;
-    }
 
   if (strcmp (name, "gtk-fontconfig-timestamp") == 0)
     {
