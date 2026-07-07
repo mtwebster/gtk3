@@ -566,6 +566,8 @@ static TranslationEntry translations[] = {
   /* Cinnamon: org.cinnamon.desktop.interface is mirrored into
    * org.gnome.desktop.interface, but the settings-daemon xsettings schema is not.
    * Source it directly here for Wayland parity with csd-xsettings on X11. */
+  { FALSE, "org.cinnamon.settings-daemon.plugins.xsettings", "menus-have-icons", "gtk-menu-images", G_TYPE_BOOLEAN, { .b = FALSE } },
+  { FALSE, "org.cinnamon.settings-daemon.plugins.xsettings", "buttons-have-icons", "gtk-button-images", G_TYPE_BOOLEAN, { .b = FALSE } },
   { FALSE, "org.cinnamon.settings-daemon.plugins.xsettings", "dialogs-use-header", "gtk-dialogs-use-header", G_TYPE_BOOLEAN, { .b = TRUE } }
 };
 
