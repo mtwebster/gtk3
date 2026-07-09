@@ -1078,6 +1078,15 @@ gdk_wayland_screen_get_setting (GdkScreen   *screen,
       g_hash_table_size (wayland_screen->settings) == 0)
     return FALSE;
 
+  if ((strcmp (name, "gtk-dialogs-use-header") == 0 ||
+       strcmp (name, "gtk-menu-images") == 0 ||
+       strcmp (name, "gtk-button-images") == 0) &&
+      g_strcmp0 (g_getenv ("XDG_CURRENT_DESKTOP"), "GNOME") == 0)
+    {
+      g_value_set_boolean (value, TRUE);
+      return TRUE;
+    }
+
   entry = find_translation_entry_by_setting (name);
   if (entry != NULL)
     {
