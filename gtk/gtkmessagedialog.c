@@ -358,7 +358,7 @@ G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   action_area = gtk_dialog_get_action_area (GTK_DIALOG (dialog));
 G_GNUC_END_IGNORE_DEPRECATIONS
 
-  if (in_desktop ("Unity"))
+  if (!in_desktop ("GNOME"))
     {
       gtk_container_set_border_width (GTK_CONTAINER (dialog), 6);
 
