@@ -30,9 +30,11 @@
 #include "gtkmessagedialog.h"
 #include "gtkaccessible.h"
 #include "gtkbuildable.h"
+#include "gtkcssprovider.h"
 #include "gtklabel.h"
 #include "gtkbox.h"
 #include "gtkbbox.h"
+#include "gtkheaderbar.h"
 #include "gtkimage.h"
 #include "gtkintl.h"
 #include "gtkprivate.h"
@@ -517,7 +519,36 @@ gtk_message_dialog_constructed (GObject *object)
                 "gtk-dialogs-use-header", &use_header,
                 NULL);
 
-  if (use_header)
+  if (!in_desktop ("GNOME") &&
+      g_getenv ("GTK3_UPSTREAM_DIALOGS") == NULL)
+    {
+      GtkCssProvider *provider;
+      GtkWidget *headerbar;
+
+      headerbar = gtk_header_bar_new ();
+      gtk_header_bar_set_show_close_button (GTK_HEADER_BAR (headerbar), FALSE);
+
+      provider = gtk_css_provider_new ();
+      gtk_css_provider_load_from_data (provider,
+                                       "headerbar {"
+                                       "  background: @theme_bg_color;"
+                                       "  background-image: none;"
+                                       "  border: none;"
+                                       "  box-shadow: none;"
+                                       "  min-height: 0;"
+                                       "  padding: 0;"
+                                       "}",
+                                       -1, NULL);
+      gtk_style_context_add_provider (gtk_widget_get_style_context (headerbar),
+                                      GTK_STYLE_PROVIDER (provider),
+                                      GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+      g_object_unref (provider);
+
+      gtk_widget_show (headerbar);
+
+      gtk_window_set_titlebar (GTK_WINDOW (dialog), headerbar);
+    }
+  else if (use_header)
     {
       GtkWidget *box;
       GtkWidget *label;
