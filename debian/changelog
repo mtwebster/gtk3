@@ -1,3 +1,17 @@
+gtk+3.0 (3.24.52+mint1) alfa; urgency=medium
+
+  [ Michael Webster ]
+  * wayland: Restore support for gtk-dialogs-use-header
+  * wayland: Restore support for menuitem/button images
+
+  [ Clement Lefebvre ]
+  * wayland: Keep behavior unchanged in GNOME
+  * dialogs: Apply Unity improvements outside of GNOME
+  * dialogs: Use invisible headerbar
+  * dialogs: Use fullcolor icons
+
+ -- Clement Lefebvre <root@linuxmint.com>  Tue, 14 Jul 2026 13:43:28 +0200
+
 gtk+3.0 (3.24.52-0ubuntu1) resolute; urgency=medium
 
   [ Jeremy Bícha ]
