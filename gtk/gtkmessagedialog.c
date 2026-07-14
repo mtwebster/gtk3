@@ -421,9 +421,13 @@ update_accessible_name (GtkMessageDialog *dialog)
 {
   AtkObject *atk_obj = gtk_widget_get_accessible (GTK_WIDGET (dialog));
   const gchar *icon_name = NULL;
+  gboolean use_symbolic;
 
   if (!GTK_IS_ACCESSIBLE (atk_obj))
     return;
+
+  use_symbolic = in_desktop ("GNOME") ||
+                 g_getenv ("GTK3_UPSTREAM_DIALOGS") != NULL;
 
   const char *name = gtk_window_get_title (GTK_WINDOW (dialog));
   if (name && name[0])
@@ -436,22 +440,22 @@ update_accessible_name (GtkMessageDialog *dialog)
   {
   case GTK_MESSAGE_INFO:
     name = _("Information");
-    icon_name = "dialog-information-symbolic";
+    icon_name = use_symbolic ? "dialog-information-symbolic" : "dialog-information";
     break;
 
   case GTK_MESSAGE_QUESTION:
     name = _("Question");
-    icon_name = "dialog-question-symbolic";
+    icon_name = use_symbolic ? "dialog-question-symbolic" : "dialog-question";
     break;
 
   case GTK_MESSAGE_WARNING:
     name = _("Warning");
-    icon_name = "dialog-warning-symbolic";
+    icon_name = use_symbolic ? "dialog-warning-symbolic" : "dialog-warning";
     break;
 
   case GTK_MESSAGE_ERROR:
     name = _("Error");
-    icon_name = "dialog-error-symbolic";
+    icon_name = use_symbolic ? "dialog-error-symbolic" : "dialog-error";
     break;
 
   case GTK_MESSAGE_OTHER:
