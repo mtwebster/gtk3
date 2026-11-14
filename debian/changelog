@@ -1,3 +1,9 @@
+gtk+3.0 (3.24.52+mint2) adrien; urgency=medium
+
+  * dialogs: Add a close button to buttonless dialogs
+
+ -- Clement Lefebvre <root@linuxmint.com>  Sat, 14 Nov 2026 13:30:53 +0000
+
 gtk+3.0 (3.24.52+mint1) alfa; urgency=medium
 
   [ Michael Webster ]
