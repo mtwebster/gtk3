@@ -511,6 +511,25 @@ update_title (GObject    *dialog,
   update_accessible_name (GTK_MESSAGE_DIALOG (dialog));
 }
 
+/* The invisible headerbar has no close button, but a dialog without any
+ * action button needs a way to be closed. */
+static void
+add_close_button_without_buttons (GtkWidget *widget,
+                                  gpointer   user_data)
+{
+  GtkWidget *action_area;
+  GList *children;
+
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  action_area = gtk_dialog_get_action_area (GTK_DIALOG (widget));
+G_GNUC_END_IGNORE_DEPRECATIONS
+
+  children = gtk_container_get_children (GTK_CONTAINER (action_area));
+  if (children == NULL && gtk_window_get_deletable (GTK_WINDOW (widget)))
+    gtk_dialog_add_button (GTK_DIALOG (widget), _("_Close"), GTK_RESPONSE_CLOSE);
+  g_list_free (children);
+}
+
 static void
 gtk_message_dialog_constructed (GObject *object)
 {
@@ -551,6 +570,9 @@ gtk_message_dialog_constructed (GObject *object)
       gtk_widget_show (headerbar);
 
       gtk_window_set_titlebar (GTK_WINDOW (dialog), headerbar);
+
+      g_signal_connect (dialog, "map",
+                        G_CALLBACK (add_close_button_without_buttons), NULL);
     }
   else if (use_header)
     {
