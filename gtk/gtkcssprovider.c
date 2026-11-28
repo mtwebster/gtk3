@@ -2077,6 +2077,7 @@ _gtk_css_find_theme (const gchar *name,
 {
   gchar *path;
   const char *const *dirs;
+  const char *invoking_home;
   int i;
   char *dir;
 
@@ -2089,6 +2090,18 @@ _gtk_css_find_theme (const gchar *name,
   path = _gtk_css_find_theme_dir (g_get_home_dir (), ".themes", name, variant);
   if (path)
     return path;
+
+  invoking_home = _gtk_get_invoking_user_home_dir ();
+  if (invoking_home)
+    {
+      path = _gtk_css_find_theme_dir (invoking_home, ".local/share/themes", name, variant);
+      if (path)
+        return path;
+
+      path = _gtk_css_find_theme_dir (invoking_home, ".themes", name, variant);
+      if (path)
+        return path;
+    }
 
   /* Look in system data directories */
   dirs = g_get_system_data_dirs ();

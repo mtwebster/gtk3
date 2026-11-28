@@ -718,6 +718,7 @@ gtk_icon_theme_init (GtkIconTheme *icon_theme)
 {
   GtkIconThemePrivate *priv;
   const gchar * const *xdg_data_dirs;
+  const gchar *invoking_home;
   int i, j;
 
   priv = gtk_icon_theme_get_instance_private (icon_theme);
@@ -731,13 +732,21 @@ gtk_icon_theme_init (GtkIconTheme *icon_theme)
   xdg_data_dirs = g_get_system_data_dirs ();
   for (i = 0; xdg_data_dirs[i]; i++) ;
 
-  priv->search_path_len = 2 * i + 2;
+  invoking_home = _gtk_get_invoking_user_home_dir ();
+
+  priv->search_path_len = 2 * i + (invoking_home ? 4 : 2);
   
   priv->search_path = g_new (char *, priv->search_path_len);
   
   i = 0;
   priv->search_path[i++] = g_build_filename (g_get_user_data_dir (), "icons", NULL);
   priv->search_path[i++] = g_build_filename (g_get_home_dir (), ".icons", NULL);
+
+  if (invoking_home)
+    {
+      priv->search_path[i++] = g_build_filename (invoking_home, ".local", "share", "icons", NULL);
+      priv->search_path[i++] = g_build_filename (invoking_home, ".icons", NULL);
+    }
   
   for (j = 0; xdg_data_dirs[j]; j++) 
     priv->search_path[i++] = g_build_filename (xdg_data_dirs[j], "icons", NULL);

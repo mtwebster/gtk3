@@ -108,6 +108,8 @@
 #define STRICT
 #include <windows.h>
 #undef STRICT
+#else
+#include <pwd.h>
 #endif
 
 #include "gtkintl.h"
@@ -351,6 +353,38 @@ gtk_check_version (guint required_major,
  * they could be doing something wrong. For this reason, we
  * don’t use issetugid() on BSD or prctl (PR_GET_DUMPABLE).
  */
+/* The home directory of the user who ran us through pkexec, so their own
+ * themes can still be found. NULL when not running on behalf of another user.
+ */
+const gchar *
+_gtk_get_invoking_user_home_dir (void)
+{
+  static gchar *home_dir = NULL;
+#ifndef G_OS_WIN32
+  static gsize initialized = 0;
+
+  if (g_once_init_enter (&initialized))
+    {
+      const gchar *uid_string = g_getenv ("PKEXEC_UID");
+      gchar *end = NULL;
+      guint64 uid;
+      struct passwd *pw;
+
+      if (uid_string != NULL && *uid_string != '\0')
+        {
+          uid = g_ascii_strtoull (uid_string, &end, 10);
+
+          if (*end == '\0' && uid != getuid () && (pw = getpwuid (uid)) != NULL)
+            home_dir = g_strdup (pw->pw_dir);
+        }
+
+      g_once_init_leave (&initialized, 1);
+    }
+#endif
+
+  return home_dir;
+}
+
 static gboolean
 check_setugid (void)
 {

@@ -54,6 +54,7 @@ const gchar * _gtk_get_libdir             (void);
 const gchar * _gtk_get_sysconfdir         (void);
 const gchar * _gtk_get_localedir          (void);
 const gchar * _gtk_get_data_prefix        (void);
+const gchar * _gtk_get_invoking_user_home_dir (void);
 
 gboolean      _gtk_fnmatch                (const char *pattern,
                                            const char *string,
