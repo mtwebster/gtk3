@@ -33,6 +33,12 @@
 
 #include "wm-button-layout-translation.h"
 
+#ifdef GDK_WINDOWING_X11
+#include <unistd.h>
+#include <sys/socket.h>
+#include "gdkinternals.h"
+#endif
+
 typedef struct _GdkWaylandScreen      GdkWaylandScreen;
 typedef struct _GdkWaylandScreenClass GdkWaylandScreenClass;
 
@@ -70,6 +76,7 @@ struct _GdkWaylandScreen
   GdkVisual *visual;
 
   GHashTable *settings;
+  GHashTable *xsettings;
   GsdXftSettings xft_settings;
   GsdExtSettings dbus_settings;
   GDBusProxy *settings_portal;
@@ -131,6 +138,8 @@ gdk_wayland_screen_finalize (GObject *object)
 
   if (screen_wayland->settings)
     g_hash_table_destroy (screen_wayland->settings);
+
+  g_clear_pointer (&screen_wayland->xsettings, g_hash_table_unref);
 
   g_clear_object (&screen_wayland->settings_portal);
 
@@ -300,6 +309,116 @@ get_order (const char *s)
   return 0;
 }
 
+static gboolean
+get_xsettings_int (GdkWaylandScreen *screen_wayland,
+                   const gchar      *name,
+                   gint             *result)
+{
+  GValue *value;
+
+  if (screen_wayland->xsettings == NULL)
+    return FALSE;
+
+  value = g_hash_table_lookup (screen_wayland->xsettings, name);
+  if (value == NULL || !G_VALUE_HOLDS_INT (value))
+    return FALSE;
+
+  *result = g_value_get_int (value);
+
+  return TRUE;
+}
+
+#ifdef GDK_WINDOWING_X11
+static gboolean
+compositor_is_other_user (GdkWaylandScreen *screen_wayland)
+{
+#ifdef SO_PEERCRED
+  GdkWaylandDisplay *display_wayland = GDK_WAYLAND_DISPLAY (screen_wayland->display);
+  struct ucred cred;
+  socklen_t len = sizeof (cred);
+
+  if (getsockopt (wl_display_get_fd (display_wayland->wl_display),
+                  SOL_SOCKET, SO_PEERCRED, &cred, &len) == 0)
+    return cred.uid != geteuid ();
+#endif
+
+  return FALSE;
+}
+
+static gboolean
+is_plain_theme_name (const GValue *value)
+{
+  const gchar *name;
+
+  if (!G_VALUE_HOLDS_STRING (value))
+    return FALSE;
+
+  name = g_value_get_string (value);
+
+  return name != NULL && name[0] != '.' && strchr (name, G_DIR_SEPARATOR) == NULL;
+}
+#endif
+
+/* A client of another user's session (pkexec, sudo...) can't see that user's
+ * GSettings, so take what the session publishes for X11 clients instead.
+ */
+static void
+init_xsettings (GdkWaylandScreen *screen_wayland)
+{
+#ifdef GDK_WINDOWING_X11
+  static const gchar *theme_names[] = {
+    "gtk-theme-name",
+    "gtk-icon-theme-name",
+    "gtk-key-theme-name",
+    "gtk-cursor-theme-name",
+    "gtk-sound-theme-name"
+  };
+  GHashTable *xsettings;
+  GValue *value;
+  gint dpi, unscaled_dpi, window_scale, cursor_size;
+  guint i;
+
+  if (!compositor_is_other_user (screen_wayland))
+    return;
+
+  xsettings = screen_wayland->xsettings = _gdk_x11_xsettings_read_once ();
+  if (xsettings == NULL)
+    return;
+
+  /* Xft/DPI and Gtk/CursorThemeSize include the X11 window scale */
+  if (get_xsettings_int (screen_wayland, "gtk-xft-dpi", &dpi))
+    {
+      if (get_xsettings_int (screen_wayland, "gdk-unscaled-dpi", &unscaled_dpi))
+        dpi = unscaled_dpi;
+
+      if (dpi > 0)
+        g_value_set_int (g_hash_table_lookup (xsettings, "gtk-xft-dpi"), dpi);
+      else
+        g_hash_table_remove (xsettings, "gtk-xft-dpi");
+    }
+
+  if (get_xsettings_int (screen_wayland, "gdk-window-scaling-factor", &window_scale) &&
+      window_scale > 1 &&
+      get_xsettings_int (screen_wayland, "gtk-cursor-theme-size", &cursor_size))
+    g_value_set_int (g_hash_table_lookup (xsettings, "gtk-cursor-theme-size"),
+                     cursor_size / window_scale);
+
+  /* Theme names end up in paths, and any X client can own the selection */
+  for (i = 0; i < G_N_ELEMENTS (theme_names); i++)
+    {
+      value = g_hash_table_lookup (xsettings, theme_names[i]);
+      if (value != NULL && !is_plain_theme_name (value))
+        g_hash_table_remove (xsettings, theme_names[i]);
+    }
+
+  /* Gtk/IMModule names the module meant for X11 clients */
+  g_hash_table_remove (xsettings, "gtk-im-module");
+
+  /* A value read once would hide later changes */
+  g_hash_table_remove (xsettings, "gtk-fontconfig-timestamp");
+#endif
+}
+
 static gdouble
 get_dpi_from_gsettings (GdkWaylandScreen *screen_wayland)
 {
@@ -346,6 +465,7 @@ update_xft_settings (GdkScreen *screen, gboolean notify)
   gboolean use_rgba = FALSE;
   GsdXftSettings xft_settings;
   double dpi;
+  gint xsettings_dpi;
 
   if (screen_wayland->settings_portal)
     {
@@ -408,7 +528,10 @@ update_xft_settings (GdkScreen *screen, gboolean notify)
           order = GSD_FONT_RGBA_ORDER_RGB;
         }
 
-      dpi = get_dpi_from_gsettings (screen_wayland) * 1024;
+      if (get_xsettings_int (screen_wayland, "gtk-xft-dpi", &xsettings_dpi) && xsettings_dpi > 0)
+        dpi = xsettings_dpi;
+      else
+        dpi = get_dpi_from_gsettings (screen_wayland) * 1024;
     }
 
   xft_settings.antialias = (antialiasing != GSD_FONT_ANTIALIASING_MODE_NONE);
@@ -829,6 +952,8 @@ fallback:
 
   screen_wayland->settings = g_hash_table_new_full (g_str_hash, g_str_equal, NULL, g_object_unref);
 
+  init_xsettings (screen_wayland);
+
   source = g_settings_schema_source_get_default ();
   if (source == NULL)
     return;
@@ -1090,6 +1215,14 @@ gdk_wayland_screen_get_setting (GdkScreen   *screen,
   entry = find_translation_entry_by_setting (name);
   if (entry != NULL)
     {
+      const GValue *xsetting = NULL;
+
+      if (wayland_screen->xsettings != NULL)
+        xsetting = g_hash_table_lookup (wayland_screen->xsettings, name);
+
+      if (xsetting != NULL && g_value_transform (xsetting, value))
+        return TRUE;
+
       if (strcmp (name, "gtk-decoration-layout") == 0)
         set_decoration_layout_from_entry (screen, entry, value);
       else if (strcmp (name, "gtk-theme-name") == 0)

@@ -341,7 +341,7 @@ parse_settings (unsigned char *data,
             rgba.alpha = alpha / 65535.0;
 
             value = g_new0 (GValue, 1);
-            g_value_init (value, G_TYPE_STRING);
+            g_value_init (value, GDK_TYPE_RGBA);
             g_value_set_boxed (value, &rgba);
 
             GDK_NOTE(SETTINGS, g_message ("  %s = #%02X%02X%02X%02X", x_name, alpha,red, green, blue));
@@ -356,6 +356,9 @@ parse_settings (unsigned char *data,
       gdk_name = gdk_from_xsettings_name (x_name);
       g_free (x_name);
       x_name = NULL;
+
+      if (value == NULL)
+        continue;
 
       if (gdk_name == NULL)
         {
@@ -622,6 +625,80 @@ void
 _gdk_x11_settings_force_reread (GdkX11Screen *x11_screen)
 {
   read_settings (x11_screen, TRUE);
+}
+
+#ifdef HAVE_XSETIOERROREXITHANDLER
+static void
+ignore_x_io_error (Display *xdisplay,
+                   void    *user_data)
+{
+}
+#endif
+
+/* Reads the settings of the default X display over a private connection,
+ * for backends that have no settings source of their own to rely on.
+ */
+GHashTable *
+_gdk_x11_xsettings_read_once (void)
+{
+  Display *xdisplay;
+  GHashTable *settings = NULL;
+  Atom settings_atom, type = None;
+  Window manager_window;
+  char *selection_name;
+  int format = 0;
+  unsigned long n_items, bytes_after;
+  unsigned char *data = NULL;
+
+  xdisplay = XOpenDisplay (NULL);
+  if (xdisplay == NULL)
+    {
+      GDK_NOTE (SETTINGS, g_message ("can't open X display %s for XSETTINGS", XDisplayName (NULL)));
+      return NULL;
+    }
+
+  /* GDK's own handlers are only installed for X11 displays, and the
+   * Xlib defaults would exit.
+   */
+  _gdk_x11_error_handler_push ();
+#ifdef HAVE_XSETIOERROREXITHANDLER
+  XSetIOErrorExitHandler (xdisplay, ignore_x_io_error, NULL);
+#endif
+
+  selection_name = g_strdup_printf ("_XSETTINGS_S%d", DefaultScreen (xdisplay));
+  settings_atom = XInternAtom (xdisplay, "_XSETTINGS_SETTINGS", False);
+
+  /* The grab keeps the manager window alive until its property is read */
+  XGrabServer (xdisplay);
+
+  manager_window = XGetSelectionOwner (xdisplay, XInternAtom (xdisplay, selection_name, False));
+  if (manager_window == None)
+    {
+      GDK_NOTE (SETTINGS, g_message ("no XSETTINGS manager on X display %s", XDisplayName (NULL)));
+    }
+  else if (XGetWindowProperty (xdisplay, manager_window,
+                               settings_atom, 0, LONG_MAX,
+                               False, settings_atom,
+                               &type, &format, &n_items, &bytes_after, &data) != Success ||
+           type != settings_atom || format != 8)
+    {
+      GDK_NOTE (SETTINGS, g_message ("can't read XSETTINGS property (type %lu, format %d)", type, format));
+    }
+  else
+    {
+      settings = parse_settings (data, n_items);
+    }
+
+  XUngrabServer (xdisplay);
+
+  if (data)
+    XFree (data);
+
+  g_free (selection_name);
+  XCloseDisplay (xdisplay);
+  _gdk_x11_error_handler_pop ();
+
+  return settings;
 }
 
 void

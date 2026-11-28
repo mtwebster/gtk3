@@ -573,6 +573,10 @@ cairo_surface_t * _gdk_offscreen_window_create_surface (GdkWindow *window,
 
 PangoDirection gdk_unichar_direction (gunichar ch);
 
+#ifdef GDK_WINDOWING_X11
+GHashTable *_gdk_x11_xsettings_read_once (void);
+#endif
+
 G_END_DECLS
 
 #endif /* __GDK_INTERNALS_H__ */
